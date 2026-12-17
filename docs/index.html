@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>美元流动性监测</title>
+<meta name="claude:search" content="美元货币市场流动性的每日监测页面：EFFR、SOFR、TGCR 相对准备金利率 IORB 的利差，SRF 用量，ON RRP 与 TGA 余额，银行准备金及其每周变化分解。浅色纸面配折线和柱状图，风格类似 VIX 期限结构监测页。也可称为资金面看板、回购市场监控。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#EEF2F4;--panel:#F7F9FA;--grid:#D3DCE1;--ink:#1D2B3A;--muted:#5E6E7C;--faint:#94A3AF;
+  --calm:#2F7D72;--flat:#B7791F;--stress:#C2362B;color-scheme:light}
+:root[data-theme=dark]{--paper:#16202A;--panel:#1C2833;--grid:#2A3744;--ink:#E3E9EE;--muted:#9AAAB8;--faint:#64727F;
+  --calm:#5BB3A5;--flat:#E0A64A;--stress:#E8685C;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:#16202A;--panel:#1C2833;--grid:#2A3744;--ink:#E3E9EE;--muted:#9AAAB8;--faint:#64727F;
+  --calm:#5BB3A5;--flat:#E0A64A;--stress:#E8685C;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font-family:"IBM Plex Sans","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.6;font-variant-numeric:tabular-nums;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:40px 24px 64px}
+@media (max-width:600px){main{padding:28px 16px 48px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+section{margin-top:48px}
+h2{font-size:18px;font-weight:600;margin:0 0 4px}
+.hint{font-size:14px;color:var(--muted);margin:0 0 14px;max-width:46em}
+.clegend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--muted);margin:4px 0 8px}
+.clegend span{display:inline-flex;align-items:center;gap:6px}
+.clegend .note{color:var(--faint)}
+.sw{display:inline-block;width:14px;height:2px}.sw.dash{height:0;border-top:2px dashed #888780}.sw.box{width:10px;height:10px;border-radius:2px}.sw.tick{width:2px;height:10px}
+.cbox{position:relative;width:100%}
+</style>
+</head>
+<body>
+<main>
+  <style>
+  .title{font-size:15px;font-weight:600;color:var(--muted);margin:0}
+  .meta{font-size:13px;color:var(--faint);margin:2px 0 0}
+  .verdict-wrap{border-left:4px solid var(--grid);padding-left:18px;margin-top:26px}
+  .verdict{font-size:clamp(23px,3.4vw,32px);line-height:1.4;font-weight:600;margin:0 0 10px;max-width:30em}
+  .sub{color:var(--muted);margin:0;max-width:46em}
+  .kpis{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px}
+  @media (max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}}
+  .kpis li{padding:12px 0;border-bottom:1px solid var(--grid)}
+  .kn{font-size:13px;color:var(--muted)}
+  .kv{font-size:24px;font-weight:600;line-height:1.3}
+  .ks{display:inline-block;white-space:nowrap;font-size:13px;font-weight:600;margin-left:8px}
+  .kd{font-size:13px;color:var(--faint)}
+  .calm{color:var(--calm)}.flat{color:var(--flat)}.stress{color:var(--stress)}.neutral{color:var(--muted)}
+  </style>
+  <p class="title">美元流动性监测</p>
+  <p class="meta" id="meta">正在读取数据……</p>
+  <div class="verdict-wrap"><p class="verdict" id="verdict"></p><p class="sub" id="sub"></p></div>
+  <ul class="kpis" id="kpis"></ul>
+
+  <style>
+  .windows{margin:0 0 10px}
+  .windows button{font:inherit;font-size:14px;background:none;border:1px solid var(--grid);color:var(--ink);padding:3px 12px;border-radius:999px;cursor:pointer;margin:0 6px 6px 0;min-height:32px}
+  .windows button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+  button:focus-visible{outline:2px solid var(--calm);outline-offset:2px}
+  </style>
+  <section aria-labelledby="h-rate">
+    <h2 id="h-rate">利率在区间里的位置</h2>
+    <p class="hint" id="rate-hint">所有利率都画成减去 IORB 之后的基点数，0 就是 IORB。上下两条虚线是区间下限（ON RRP 利率）和上限（SRF 利率）。EFFR 往 0 靠拢说明银行不再愿意低价拆出准备金；SOFR、TGCR 高于 0 说明回购市场的现金偏紧。</p>
+    <div class="windows" role="group" aria-label="时间范围" id="windows"></div>
+    <p class="clegend" id="rate-legend"></p>
+    <div class="cbox" style="height:320px"><canvas id="rate-chart" role="img" aria-label="EFFR、SOFR、TGCR 与 SOFR 第 99 百分位相对 IORB 的利差">各市场利率相对 IORB 的利差走势。</canvas></div>
+  </section>
+
+  <section aria-labelledby="h-srf">
+    <h2 id="h-srf">SRF 用量</h2>
+    <p class="hint">常备回购便利每天的借款额，按抵押品拆成国债、MBS 和机构债三部分，合起来才是总用量。月末、季末的集中使用多半是报表日效应，平日出现大额使用更值得注意。</p>
+    <p class="clegend" id="srf-legend"></p>
+    <div class="cbox" style="height:220px"><canvas id="srf-chart" role="img" aria-label="SRF 每日用量，按抵押品堆叠">SRF 每日用量。</canvas></div>
+  </section>
+
+  <section aria-labelledby="h-buf">
+    <h2 id="h-buf">缓冲与抽水：ON RRP 和 TGA</h2>
+    <p class="hint">ON RRP 是货币基金存在美联储的闲钱，财政部发债、美联储缩表时先被抽走；它用完以后，TGA 每增加一笔，都几乎直接从银行准备金里扣。TGA 在缴税日和国债缴款日跳升。</p>
+    <p class="clegend" id="buf-legend"></p>
+    <div class="cbox" style="height:240px"><canvas id="buf-chart" role="img" aria-label="ON RRP 余额与 TGA 余额的每日走势">ON RRP 与 TGA 余额走势。</canvas></div>
+  </section>
+
+  <style>
+  .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+  @media (max-width:720px){.pair{grid-template-columns:minmax(0,1fr)}}
+  h3{font-size:15px;font-weight:600;margin:0 0 4px}
+  </style>
+  <section aria-labelledby="h-res">
+    <h2 id="h-res">银行准备金</h2>
+    <p class="hint" id="res-hint">左图是每周三的准备金余额，以及它占商业银行总资产的比例；比例可以和不同年份直接比较。右图把最近 26 周每周的变化拆开：准备金变化 = 美联储资产变化 − TGA 变化 − 逆回购变化 − 其他负债变化。其他负债主要是流通中的现金，按差额倒算，也吸收几个数据源之间的口径差。四项都按"对准备金的影响"画：美联储资产增加画在 0 以上，TGA、逆回购、其他负债增加画在 0 以下；逆回购包含海外官方账户。</p>
+    <div class="pair">
+      <div><h3>余额与占银行总资产比例</h3><p class="clegend" id="res-legend"></p><div class="cbox" style="height:210px"><canvas id="res-chart" role="img" aria-label="银行准备金每周余额">银行准备金余额。</canvas></div></div>
+      <div><h3>每周变化分解</h3><p class="clegend" id="dec-legend"></p><div class="cbox" style="height:210px"><canvas id="dec-chart" role="img" aria-label="最近 26 周准备金变化分解为 TGA、ON RRP 和其他">准备金每周变化分解。</canvas></div></div>
+    </div>
+  </section>
+
+  <style>
+  .table-wrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:500}
+  td.cal{text-align:left;color:var(--muted)}
+  td.hi{font-weight:600;color:var(--stress)}
+  footer{margin-top:56px;font-size:13px;color:var(--faint);max-width:46em}
+  footer p{margin:0 0 6px}
+  </style>
+  <section aria-labelledby="h-recent">
+    <h2 id="h-recent">最近 15 个交易日</h2>
+    <p class="hint">前四列是减去 IORB 之后的基点数，ON RRP、SRF、TGA 的单位是亿美元。SOFR 减 IORB 高于 10bp 的格子标红。</p>
+    <div class="table-wrap"><table id="recent"></table></div>
+  </section>
+
+  <footer>
+    <p id="foot-sample">样例页面：数据是静态快照，还没有接入每日自动更新。</p>
+    <p>每个交易日由 GitHub Actions 自动下载和计算两次：美东上午 SOFR、EFFR 发布之后，以及美东傍晚财政部每日报表发布之后。</p>
+    <p>判断阈值是经验值，可以调整：EFFR 减 IORB 不高于 −5bp 算宽裕，−5 到 0 算偏紧，高于 0 算紧张；SOFR 减 IORB 的 5 日中位数不高于 0 算平稳，0 到 10bp 算偏紧，高于 10bp 算紧张；SRF 近 20 个交易日单日最大用量达到 100 亿美元算大额，发生在月末、季末或缴税日时降一级。</p>
+    <p id="foot-missing"></p>
+    <p>数据来源：EFFR、SOFR 及其百分位、IORB、目标区间、ON RRP、SRF、准备金、美联储总资产、逆回购负债和商业银行总资产来自 FRED（原始数据由纽约联储和美联储理事会发布，后两项分别出自 H.4.1 和 H.8 周报）；TGCR 来自纽约联储；TGA 来自美国财政部每日报表（Daily Treasury Statement）。</p>
+  </footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const root = document.documentElement;
+const DARK = root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+const cssv = n => getComputedStyle(root).getPropertyValue(n).trim();
+const C = {e: DARK ? '#5A9AE6' : '#2a78d6', s: DARK ? '#F0915F' : '#e8743b', t: DARK ? '#5BB89A' : '#3a9e78', p: '#888780', ref: '#888780',
+  rrp: DARK ? '#9A8CF0' : '#6250d6', tga: DARK ? '#E0A64A' : '#c07a16', oth: DARK ? '#5c6873' : '#a8b3bc', ink: cssv('--ink')};
+const CALN = {M: '月末', Q: '季末', T: '缴税日'};
+const usd = bn => { if (bn == null) return '—'; const a = Math.abs(bn); return a >= 1000 ? (bn / 1000).toFixed(2) + ' 万亿美元' : (a * 10 >= 100 ? Math.round(bn * 10).toLocaleString('en-US') : (bn * 10).toFixed(1)) + ' 亿美元'; };
+const sbp = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '±') + (Number.isInteger(v) ? Math.abs(v) : Math.abs(v).toFixed(1)) + 'bp';
+const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±');
+const md = s => { const p = s.split('-'); return `${+p[1]} 月 ${+p[2]} 日`; };
+const fail = msg => { $('meta').textContent = msg; $('verdict').textContent = ''; };
+
+function init(J) {
+  if (typeof Chart === 'undefined') { fail('图表库没有加载成功，请检查网络后刷新。'); return; }
+  const D = J.daily, W = J.weekly, L = J.latest, N = D.d.length;
+  let upd = '';
+  try { upd = '；页面更新于 ' + new Date(J.updated_at).toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}) + '（北京时间）'; } catch (e) { upd = ''; }
+  $('meta').textContent = `利率数据截至 ${md(L.rate_date)}，ON RRP 与 SRF 截至 ${md(L.q_date)}，TGA 截至 ${md(L.tga_date)}，准备金截至 ${md(L.res_date)}（周三）${J.updated_at && J.updated_at.length > 10 ? upd : ''}`;
+  if (!J.sample) $('foot-sample').hidden = true;
+  $('foot-missing').textContent = J.missing && J.missing.length ? `这一版缺少的序列：${J.missing.join('、')}。` : '';
+  if (!$('foot-missing').textContent) $('foot-missing').hidden = true;
+
+  // ---------- 判断 ----------
+  const stE = e => e > 0 ? 2 : e > -5 ? 1 : 0, stS = s => s > 10 ? 2 : s > 0 ? 1 : 0;
+  const lvl = Math.max(stE(L.e), stS(L.s5));
+  const W3 = ['宽裕', '偏紧', '紧张'], CL = ['calm', 'flat', 'stress'];
+  const eTxt = `EFFR 比 IORB ${L.e >= 0 ? '高' : '低'} ${Math.abs(L.e)}bp`;
+  const sTxt = L.s5 > 0 ? `高于 IORB ${L.s5}bp` : L.s5 < 0 ? `低于 IORB ${Math.abs(L.s5)}bp` : '与 IORB 持平';
+  $('verdict').textContent = `资金面${W3[lvl]}：${eTxt}，回购利率近 5 日中位数${sTxt}`;
+  $('sub').textContent = `2022 到 2024 年准备金充裕时，EFFR 通常比 IORB 低 ${Math.abs(L.e_ref)}bp。ON RRP 只剩 ${usd(L.rrp)}，第一道缓冲基本用完；准备金 ${usd(L.res)}，占银行总资产 ${L.ratio}%，低于 2022 到 2024 年的 ${L.ratio_2224}%，高于 2019 年 9 月钱荒时的 ${L.ratio_2019}%。`;
+  const calOf = s => { const i = D.d.indexOf(s); return i >= 0 ? CALN[D.cal[i]] || '' : ''; };
+  const srfCal = calOf(L.srf20_max_date);
+  const srfSt = L.srf20_max < 0.5 ? ['未使用', 'calm'] : L.srf20_max < 10 ? ['少量', 'calm'] : srfCal ? [`${srfCal}曾大额使用`, 'flat'] : ['近期大额使用', 'stress'];
+  const resPos = (L.res - L.res_min52) / Math.max(1, L.res_max52 - L.res_min52);
+  const tgaSt = L.tga_chg5 > 50 ? ['上升，抽走准备金', 'flat'] : L.tga_chg5 < -50 ? ['下降，释放准备金', 'calm'] : ['平稳', 'neutral'];
+  const K = [
+    ['EFFR 减 IORB', sbp(L.e), [W3[stE(L.e)], CL[stE(L.e)]], `2022–2024 年中位数 ${sbp(L.e_ref)}`],
+    ['SOFR 减 IORB，5 日中位数', sbp(L.s5), [['平稳', '偏紧', '紧张'][stS(L.s5)], CL[stS(L.s5)]], `最新 ${sbp(L.s)}${CALN[L.cal] ? '（' + CALN[L.cal] + '）' : ''}`],
+    ['SRF 用量', usd(L.srf), srfSt, `近 20 个交易日最多 ${usd(L.srf20_max)}，${md(L.srf20_max_date)}`],
+    ['ON RRP 余额', usd(L.rrp), L.rrp < 50 ? ['接近耗尽', 'flat'] : ['有余量', 'calm'], `一年前 ${usd(L.rrp_1y)}`],
+    ['银行准备金', usd(L.res), resPos < 0.25 ? ['接近一年低点', 'flat'] : ['一年区间中段', 'neutral'], `占银行总资产 ${L.ratio}%；13 周 ${sgn(L.res_chg13)}${usd(Math.abs(L.res_chg13))}`],
+    ['TGA 余额', usd(L.tga), tgaSt, `5 日 ${sgn(L.tga_chg5)}${usd(Math.abs(L.tga_chg5))}${calOf(L.tga_date) ? '，' + md(L.tga_date) + '是' + calOf(L.tga_date) : ''}`]];
+  $('kpis').innerHTML = K.map(([n, v, [w, c], d]) => `<li><div class="kn">${esc(n)}</div><div class="kv">${esc(v)}<span class="ks ${c}">${esc(w)}</span></div><div class="kd">${esc(d)}</div></li>`).join('');
+  $('rate-hint').textContent += `目前目标区间 ${L.lo.toFixed(2)}%–${L.hi.toFixed(2)}%，IORB ${L.iorb.toFixed(2)}%。`;
+
+  // ---------- 图表公共设置 ----------
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  const T = {grid: cssv('--grid'), tick: cssv('--muted'), ink: cssv('--ink')};
+  const NARROW = innerWidth < 600;
+  const xAxis = n => ({ticks: {color: T.tick, font: {size: 11}, maxRotation: 0, autoSkip: true, maxTicksLimit: NARROW ? Math.min(n, 4) : n}, grid: {display: false}});
+  const yAxis = extra => Object.assign({ticks: {color: T.tick, font: {size: 11}}, grid: {color: T.grid}}, extra || {});
+  const base = {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false}};
+  const line = (label, data, color, o) => Object.assign({label, data, borderColor: color, backgroundColor: color, borderWidth: 1.6, pointRadius: 0, pointHoverRadius: 3, tension: 0, spanGaps: true}, o || {});
+  const lab = s => s.slice(2);
+  const WIN = [['6m', '半年', 126], ['2y', '两年', 504], ['all', '2019 年起', 1e9]];
+  let win = '2y';
+  const i0 = () => Math.max(0, N - WIN.find(w => w[0] === win)[2]);
+  const sl = a => a.slice(i0());
+  const x10 = a => a.map(v => v == null ? null : +(v * 10).toFixed(1));
+
+  // ---------- 利率位置 ----------
+  const calTicks = {id: 'calTicks', afterDatasetsDraw(ch) {
+    const x = ch.scales.x, a = ch.chartArea, g = ch.ctx, cal = D.cal.slice(i0());
+    g.save();
+    for (let i = 0; i < cal.length; i++) {
+      const c = cal[i]; if (c === '.') continue;
+      g.fillStyle = c === 'Q' ? cssv('--stress') : c === 'T' ? C.tga : T.tick;
+      const px = x.getPixelForValue(i), h = c === 'Q' ? 10 : 6;
+      g.fillRect(px - 0.75, a.bottom - h, 1.5, h);
+    }
+    g.restore(); }};
+  const rateSets = () => [line('EFFR', sl(D.e), C.e, {borderWidth: 2}), line('SOFR', sl(D.s), C.s), line('TGCR', sl(D.t), C.t, {borderWidth: 1.2}),
+    line('SOFR 第 99 百分位', sl(D.p), C.p, {borderWidth: 1, borderDash: [2, 3]}),
+    line('区间下限（ON RRP 利率）', sl(D.fl), C.ref, {borderWidth: 1, borderDash: [6, 4], stepped: true}),
+    line('区间上限（SRF 利率）', sl(D.ce), C.ref, {borderWidth: 1, borderDash: [6, 4], stepped: true})];
+  const yMax = () => win === 'all' ? 60 : 40;
+  const rc = new Chart($('rate-chart'), {type: 'line', data: {labels: sl(D.d).map(lab), datasets: rateSets()},
+    options: {...base, plugins: {legend: {display: false}, tooltip: {callbacks: {
+      title: it => { const i = i0() + it[0].dataIndex, c = CALN[D.cal[i]]; return D.d[i] + (c ? ' · ' + c : ''); },
+      label: it => `${it.dataset.label} ${sbp(it.parsed.y)}`}}},
+      scales: {x: xAxis(10), y: yAxis({min: -20, max: yMax(), title: {display: true, text: '相对 IORB，基点', color: T.tick, font: {size: 11}},
+        grid: {color: c => c.tick.value === 0 ? T.ink : T.grid, lineWidth: c => c.tick.value === 0 ? 1.2 : 1}})}},
+    plugins: [calTicks]});
+  const rateLegend = () => {
+    const sw = (c, cls) => `<span class="sw ${cls || ''}" style="${cls === 'dash' ? '' : 'background:' + c}"></span>`;
+    $('rate-legend').innerHTML = [[C.e, '', 'EFFR'], [C.s, '', 'SOFR'], [C.t, '', 'TGCR'], [C.p, '', 'SOFR 第 99 百分位'], [C.ref, 'dash', '区间上下限']]
+      .map(([c, k, n]) => `<span>${sw(c, k)}${n}</span>`).join('') +
+      `<span><span class="sw tick" style="background:${cssv('--stress')}"></span>季末</span><span><span class="sw tick" style="background:${T.tick}"></span>月末</span><span><span class="sw tick" style="background:${C.tga}"></span>缴税日</span>` +
+      `<span class="note">纵轴截断在 +${yMax()}bp${win === 'all' ? '，2019 年 9 月 17 日 SOFR 曾高出 IORB 315bp' : ''}</span>`; };
+
+  // ---------- SRF ----------
+  const srfSets = () => [['国债', D.st, C.e], ['MBS', D.sm, C.s], ['机构债', D.sa, C.ref]].map(([n, a, c]) => ({label: n, data: x10(sl(a)), backgroundColor: c, borderWidth: 0, barPercentage: 1, categoryPercentage: 1, stack: 's'}));
+  const sc = new Chart($('srf-chart'), {type: 'bar', data: {labels: sl(D.d).map(lab), datasets: srfSets()},
+    options: {...base, plugins: {legend: {display: false}, tooltip: {filter: it => it.parsed.y > 0, callbacks: {
+      title: it => { const i = i0() + it[0].dataIndex, c = CALN[D.cal[i]]; return D.d[i] + (c ? ' · ' + c : ''); },
+      label: it => `${it.dataset.label} ${it.parsed.y.toFixed(1)} 亿美元`}}},
+      scales: {x: {...xAxis(10), stacked: true}, y: yAxis({stacked: true, min: 0, title: {display: true, text: '亿美元', color: T.tick, font: {size: 11}}})}}});
+  $('srf-legend').innerHTML = [['国债', C.e], ['MBS', C.s], ['机构债', C.ref]].map(([n, c]) => `<span><span class="sw box" style="background:${c}"></span>${n}</span>`).join('');
+
+  // ---------- ON RRP 与 TGA ----------
+  const bufSets = () => [line('ON RRP 余额', x10(sl(D.rrp)), C.rrp), line('TGA 余额', x10(sl(D.tga)), C.tga)];
+  const bc = new Chart($('buf-chart'), {type: 'line', data: {labels: sl(D.d).map(lab), datasets: bufSets()},
+    options: {...base, plugins: {legend: {display: false}, tooltip: {callbacks: {title: it => D.d[i0() + it[0].dataIndex],
+      label: it => `${it.dataset.label} ${usd(it.parsed.y / 10)}`}}},
+      scales: {x: xAxis(10), y: yAxis({min: 0, title: {display: true, text: '亿美元', color: T.tick, font: {size: 11}}})}}});
+  $('buf-legend').innerHTML = [['ON RRP 余额', C.rrp], ['TGA 余额', C.tga]].map(([n, c]) => `<span><span class="sw" style="background:${c}"></span>${n}</span>`).join('');
+
+  // ---------- 准备金 ----------
+  const wIdx = () => { const s = D.d[i0()]; let k = W.d.findIndex(d => d >= s); return k < 0 ? 0 : k; };
+  const resData = () => W.res.slice(wIdx()).map(v => v == null ? null : +(v / 1000).toFixed(3));
+  const ratioData = () => W.ratio.slice(wIdx());
+  const rsc = new Chart($('res-chart'), {type: 'line', data: {labels: W.d.slice(wIdx()).map(lab), datasets: [line('准备金', resData(), C.e, {borderWidth: 2}),
+      line('占银行总资产', ratioData(), C.ref, {borderWidth: 1.4, borderDash: [5, 3], yAxisID: 'y1'})]},
+    options: {...base, plugins: {legend: {display: false}, tooltip: {callbacks: {title: it => W.d[wIdx() + it[0].dataIndex],
+      label: it => it.datasetIndex === 0 ? `准备金 ${it.parsed.y.toFixed(2)} 万亿美元` : `占银行总资产 ${it.parsed.y.toFixed(1)}%`}}},
+      scales: {x: xAxis(6), y: yAxis({title: {display: true, text: '万亿美元', color: T.tick, font: {size: 11}}}),
+        y1: {position: 'right', ticks: {color: T.tick, font: {size: 11}, callback: v => v + '%'}, grid: {display: false}}}}});
+  $('res-legend').innerHTML = `<span><span class="sw" style="background:${C.e}"></span>准备金（左轴）</span><span><span class="sw dash"></span>占商业银行总资产（右轴）</span>`;
+  const k26 = W.d.length - 26, w26 = a => x10(a.slice(k26));
+  new Chart($('dec-chart'), {data: {labels: W.d.slice(k26).map(s => s.slice(5)), datasets: [
+      {type: 'line', label: '准备金实际变化', data: w26(W.dres), showLine: false, pointRadius: 3.5, pointHoverRadius: 5, borderColor: C.ink, backgroundColor: C.ink, order: 0},
+      {type: 'bar', label: '美联储资产', data: w26(W.dfed), backgroundColor: C.e, stack: 'd', order: 1},
+      {type: 'bar', label: 'TGA', data: w26(W.dtga), backgroundColor: C.tga, stack: 'd', order: 1},
+      {type: 'bar', label: '逆回购', data: w26(W.drrp), backgroundColor: C.rrp, stack: 'd', order: 1},
+      {type: 'bar', label: '其他负债', data: w26(W.oth), backgroundColor: C.oth, stack: 'd', order: 1}]},
+    options: {...base, plugins: {legend: {display: false}, tooltip: {callbacks: {title: it => '截至 ' + W.d[k26 + it[0].dataIndex] + ' 的一周',
+      label: it => `${it.dataset.label} ${sgn(it.parsed.y)}${Math.abs(Math.round(it.parsed.y)).toLocaleString('en-US')} 亿美元`}}},
+      scales: {x: {...xAxis(6), stacked: true}, y: yAxis({stacked: true, title: {display: true, text: '亿美元', color: T.tick, font: {size: 11}},
+        grid: {color: c => c.tick.value === 0 ? T.ink : T.grid}})}}});
+  $('dec-legend').innerHTML = `<span><span class="sw box" style="background:${C.ink};border-radius:50%"></span>实际变化</span>` +
+    [['美联储资产', C.e], ['TGA', C.tga], ['逆回购', C.rrp], ['其他负债', C.oth]].map(([n, c]) => `<span><span class="sw box" style="background:${c}"></span>${n}</span>`).join('');
+
+  // ---------- 时间范围 ----------
+  const redraw = () => {
+    const labs = sl(D.d).map(lab);
+    rc.data.labels = labs; rc.data.datasets = rateSets(); rc.options.scales.y.max = yMax(); rc.update();
+    sc.data.labels = labs; sc.data.datasets = srfSets(); sc.update();
+    bc.data.labels = labs; bc.data.datasets = bufSets(); bc.update();
+    rsc.data.labels = W.d.slice(wIdx()).map(lab); rsc.data.datasets[0].data = resData(); rsc.data.datasets[1].data = ratioData(); rsc.update();
+    rateLegend();
+    $('windows').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.w === win));
+  };
+  $('windows').innerHTML = WIN.map(([k, n]) => `<button type="button" data-w="${k}" aria-pressed="${k === win}">${n}</button>`).join('');
+  $('windows').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; win = b.dataset.w; redraw(); });
+  rateLegend();
+
+  // ---------- 最近 15 个交易日 ----------
+  const rows = [];
+  for (let i = N - 1; i >= 0 && rows.length < 15; i--) if (D.s[i] != null || D.rrp[i] != null) rows.push(i);
+  const f1 = v => v == null ? '—' : (v * 10 >= 100 ? Math.round(v * 10).toLocaleString('en-US') : (v * 10).toFixed(1));
+  const srfT = i => { const a = [D.st[i], D.sm[i], D.sa[i]]; return a.every(v => v == null) ? null : a.reduce((s, v) => s + (v || 0), 0); };
+  $('recent').innerHTML = '<thead><tr><th>日期</th><th>EFFR</th><th>SOFR</th><th>TGCR</th><th>SOFR 99 分位</th><th>ON RRP</th><th>SRF</th><th>TGA</th><th>日历</th></tr></thead><tbody>' +
+    rows.map(i => `<tr><td>${esc(D.d[i])}</td><td>${esc(sbp(D.e[i]))}</td><td${D.s[i] > 10 ? ' class="hi"' : ''}>${esc(sbp(D.s[i]))}</td><td>${esc(sbp(D.t[i]))}</td><td>${esc(sbp(D.p[i]))}</td>` +
+      `<td>${f1(D.rrp[i])}</td><td>${f1(srfT(i))}</td><td>${f1(D.tga[i])}</td><td class="cal">${esc(CALN[D.cal[i]] || '')}</td></tr>`).join('') + '</tbody>';
+}
+
+fetch('data/liquidity.json', {cache: 'no-store'})
+  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(init)
+  .catch(e => fail(`没有读到 data/liquidity.json（${e.message}）。`));
+}
+</script>
+</body>
+</html>

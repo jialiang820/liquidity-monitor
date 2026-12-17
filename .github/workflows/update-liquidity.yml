@@ -1,0 +1,35 @@
+name: 更新流动性数据
+
+on:
+  schedule:
+    - cron: '41 15 * * 1-5'   # 美东上午(冬令时 10:41),SOFR、EFFR 已发布
+    - cron: '41 22 * * 1-5'   # 美东傍晚(冬令时 17:41),财政部每日报表、ON RRP、SRF 已发布
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-liquidity
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: 下载并计算
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: python scripts/update_liquidity.py
+      - name: 提交数据
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/data/liquidity.json
+          if git diff --cached --quiet; then echo '数据没有变化'; else git commit -m "数据更新 $(date -u +%F)" && git pull --rebase origin main && git push; fi
