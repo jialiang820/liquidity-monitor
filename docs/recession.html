@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>衰退触发监控</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#EEF2F4;--panel:#F7F9FA;--grid:#D3DCE1;--ink:#1D2B3A;--muted:#5E6E7C;--faint:#94A3AF;
+  --calm:#2F7D72;--flat:#B7791F;--stress:#C2362B;color-scheme:light}
+:root[data-theme=dark]{--paper:#16202A;--panel:#1C2833;--grid:#2A3744;--ink:#E3E9EE;--muted:#9AAAB8;--faint:#64727F;
+  --calm:#5BB3A5;--flat:#E0A64A;--stress:#E8685C;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:#16202A;--panel:#1C2833;--grid:#2A3744;--ink:#E3E9EE;--muted:#9AAAB8;--faint:#64727F;
+  --calm:#5BB3A5;--flat:#E0A64A;--stress:#E8685C;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font-family:"IBM Plex Sans","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;font-size:16px;line-height:1.6;font-variant-numeric:tabular-nums;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:40px 24px 64px}
+@media (max-width:600px){main{padding:28px 16px 48px}}
+a{color:inherit}
+section{margin-top:48px}
+h2{font-size:18px;font-weight:600;margin:0 0 4px}
+.hint{font-size:14px;color:var(--muted);margin:0 0 14px;max-width:46em}
+.clegend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;font-size:13px;color:var(--muted);margin:4px 0 8px}
+.clegend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:14px;height:2px}.sw.dot{height:0;border-top:2px dotted}.sw.dash{height:0;border-top:2px dashed}
+.sw.box{width:10px;height:10px;border-radius:2px}.sw.pt{width:9px;height:9px;border-radius:50%}
+.cbox{position:relative;width:100%}
+.title{font-size:15px;font-weight:600;color:var(--muted);margin:0}
+.meta{font-size:13px;color:var(--faint);margin:2px 0 0}
+.verdict-wrap{border-left:4px solid var(--grid);padding-left:18px;margin-top:26px}
+.verdict{font-size:clamp(23px,3.4vw,32px);line-height:1.4;font-weight:600;margin:0 0 10px;max-width:30em}
+.sub{color:var(--muted);margin:0;max-width:46em}
+.kpis{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 32px}
+@media (max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}}
+.kpis li{padding:12px 0;border-bottom:1px solid var(--grid)}
+.kn{font-size:13px;color:var(--muted)}
+.kv{font-size:24px;font-weight:600;line-height:1.3}
+.ks{display:inline-block;white-space:nowrap;font-size:13px;font-weight:600;margin-left:8px}
+.kd{font-size:13px;color:var(--faint)}
+.calm{color:var(--calm)}.flat{color:var(--flat)}.stress{color:var(--stress)}.neutral{color:var(--muted)}
+.windows{margin:0 0 10px}
+.windows button{font:inherit;font-size:14px;background:none;border:1px solid var(--grid);color:var(--ink);padding:3px 12px;border-radius:999px;cursor:pointer;margin:0 6px 6px 0;min-height:32px}
+.windows button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--calm);outline-offset:2px}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2),th:last-child,td:last-child{text-align:left}
+th{color:var(--muted);font-weight:500}
+footer{margin-top:56px;font-size:13px;color:var(--faint);max-width:46em}
+footer p{margin:0 0 6px}
+</style>
+</head>
+<body>
+<main>
+  <p class="title"><a href="./">美元流动性监测</a> · 衰退触发监控</p>
+  <p class="meta" id="meta">正在读取数据……</p>
+  <div class="verdict-wrap"><p class="verdict" id="verdict"></p><p class="sub" id="sub"></p></div>
+  <ul class="kpis" id="kpis"></ul>
+
+  <section aria-labelledby="h-curve">
+    <h2 id="h-curve">① 2s10s 与倒挂后回升阈值</h2>
+    <p class="hint">10 年期减 2 年期国债收益率，单位 bp。灰线是过去 505 个交易日（约两年）的最低点；这段时间里曲线倒挂过，才画出橙色的“最低点 +75bp”阈值线，2s10s 越过它，曲线这条腿就满足。实心点是三条腿同时满足的日子，空心点是前两条满足、但信用利差没有走阔而被过滤的日子。</p>
+    <div class="windows" role="group" aria-label="时间范围" id="windows"></div>
+    <p class="clegend" id="lg1"></p>
+    <div class="cbox" style="height:300px"><canvas id="c1" role="img" aria-label="2s10s、两年滚动最低点和回升阈值">2s10s 走势。</canvas></div>
+  </section>
+
+  <section aria-labelledby="h-y2">
+    <h2 id="h-y2">② 2 年期收益率 63 个交易日变化</h2>
+    <p class="hint">低于虚线（−25bp）时这条腿满足。2 年期领跌说明市场开始为降息定价；它和 10 年期的相对变动决定曲线是牛陡、熊陡还是变平。</p>
+    <div class="cbox" style="height:200px"><canvas id="c2" role="img" aria-label="2 年期收益率 63 日变化">2 年期收益率 63 日变化。</canvas></div>
+  </section>
+
+  <section aria-labelledby="h-baa">
+    <h2 id="h-baa">③ Baa 信用利差（正式信号）</h2>
+    <p class="hint">Moody's Baa 公司债收益率减 10 年期国债的月均值。上个月的读数比含它在内的前 13 个月最低点高 40bp 以上，这条腿满足（浅红色月份），每月初更新一次。浅灰线是日度的 BAA10Y，只作参考；国债快速上涨时，这类“公司债减国债”的利差会机械地走阔。</p>
+    <p class="clegend" id="lg3"></p>
+    <div class="cbox" style="height:220px"><canvas id="c3" role="img" aria-label="Baa 信用利差与阈值">Baa 信用利差。</canvas></div>
+  </section>
+
+  <section aria-labelledby="h-hy">
+    <h2 id="h-hy">高收益债 OAS（仅展示）</h2>
+    <p class="hint">ICE BofA 美国高收益债指数的期权调整利差。FRED 只保留最近 3 年，没法回测，所以不进信号；等 credit-archive 存够数据再评估。</p>
+    <div class="cbox" style="height:200px"><canvas id="c4" role="img" aria-label="高收益债 OAS">高收益债 OAS。</canvas></div>
+  </section>
+
+  <section aria-labelledby="h-tp">
+    <h2 id="h-tp">名义 2s10s 与剔除期限溢价后</h2>
+    <p class="hint">用 Kim-Wright 模型把收益率拆成“预期的未来短端利率”和“期限溢价”，剔除期限溢价后的 2s10s 只反映市场预期的利率路径。它在 1990 年代长期倒挂、2019 年没有倒挂，预测衰退并不比名义值好，这里只作对照。约每周更新一次。</p>
+    <p class="clegend" id="lg5"></p>
+    <div class="cbox" style="height:220px"><canvas id="c5" role="img" aria-label="名义与剔除期限溢价的 2s10s">名义与剔除期限溢价的 2s10s。</canvas></div>
+  </section>
+
+  <section aria-labelledby="h-ev">
+    <h2 id="h-ev">历史事件</h2>
+    <p class="hint">1976 年以来，三条腿同时满足、且距上一个满足日超过 365 天的日子；以及前两条满足但被信用利差过滤的日子。“之后”按 NBER 衰退的波峰月计算。</p>
+    <div class="table-wrap"><table id="ev"></table></div>
+  </section>
+
+  <footer>
+    <p id="rules"></p>
+    <p>阈值来自 1976 年以来的样本内回测，只有 6 次衰退，属于事后选择；2025 年 5 月关税冲击那次是三条腿同时满足、但没有衰退的误报。</p>
+    <p>数据来源：FRED（DGS2、DGS10、BAA、BAA10Y、BAMLH0A0HYM2、Kim-Wright THREEFY2/10 与 THREEFYTP2/10、USRECP）。</p>
+    <p id="stale"></p>
+  </footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const root = document.documentElement;
+const DARK = root.dataset.theme === 'dark' || (!root.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
+const cssv = n => getComputedStyle(root).getPropertyValue(n).trim();
+const C = {b: DARK ? '#5A9AE6' : '#2a78d6', o: DARK ? '#F0915F' : '#e8743b', ref: '#888780', light: DARK ? '#3a4652' : '#b9c3ca'};
+const sbp = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v)) + 'bp';
+const bp = v => v == null ? '—' : Math.round(v) + 'bp';
+const md = s => { if (!s) return '—'; const p = s.split('-'); return p.length === 2 ? `${p[0]} 年 ${+p[1]} 月` : `${+p[1]} 月 ${+p[2]} 日`; };
+const fail = msg => { $('meta').textContent = msg; };
+
+function init(J) {
+  if (typeof Chart === 'undefined') { fail('图表库没有加载成功，请检查网络后刷新。'); return; }
+  const S = J.status, P = J.params, H = J.show.hy, TP = J.show.tp_adj, cv = S.curve;
+  let upd = '';
+  try { upd = '；页面更新于 ' + new Date(J.updated_at).toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}) + '（北京时间）'; } catch (e) {}
+  $('meta').textContent = `国债收益率截至 ${md(J.as_of.y10)}，Baa 用 ${md(S.baa.month)}，高收益债截至 ${md(J.as_of.hy)}，剔除期限溢价截至 ${md(J.as_of.tp10)}${upd}`;
+  if (J.stale && J.stale.length) $('stale').textContent = '数据过期：' + J.stale.join('；'); else $('stale').hidden = true;
+
+  // ---------- 判断 ----------
+  const legTxt = [
+    cv.on ? `2s10s 已从倒挂低点回升 ${Math.round(cv.rebound)}bp` : cv.armed ? `2s10s 比两年内低点只回升了 ${Math.round(cv.rebound)}bp` : `2s10s ${bp(cv.s)}，过去两年没有倒挂`,
+    `2 年期 63 日 ${sbp(S.y2.d2)}${S.y2.shape ? '，曲线' + S.y2.shape : ''}`,
+    `Baa 利差 ${md(S.baa.month)}比 13 个月低点高 ${Math.round(S.baa.gap)}bp`];
+  $('verdict').textContent = S.signal ? '衰退触发：三条腿同时满足' : `衰退触发 ${S.n_on}/3：未触发`;
+  $('sub').textContent = legTxt.join('；') + '。' + (H ? `高收益债利差（仅展示）${bp(H.oas)}，比一年低点高 ${Math.round(H.gap)}bp。` : '');
+  const leg = (on, armed) => on ? ['满足', 'stress'] : armed === false ? ['未激活', 'neutral'] : ['未满足', 'calm'];
+  const K = [
+    ['综合状态', `${S.n_on} / 3`, S.signal ? ['触发', 'stress'] : S.n_on ? ['部分满足', 'flat'] : ['未触发', 'calm'], '三条腿同时满足才算完整信号'],
+    ['① 曲线：倒挂后回升', bp(cv.s), leg(cv.on, cv.armed), cv.armed ? `两年内低点 ${bp(cv.min505)}（${md(cv.min_date)}），已回升 ${bp(cv.rebound)}；阈值 ${P.rebound}bp` : `两年内低点 ${bp(cv.min505)}；上次倒挂 ${cv.last_inverted || '—'}`],
+    ['② 2 年期 63 日变化', sbp(S.y2.d2), leg(S.y2.on), `2 年期 ${S.y2.y2.toFixed(2)}%，10 年期 ${sbp(S.y2.d10)}；阈值 −${P.y2_drop}bp`],
+    ['③ Baa 信用利差', bp(S.baa.spread), leg(S.baa.on), `${md(S.baa.month)}，比 13 个月低点 ${bp(S.baa.low13)} 高 ${bp(S.baa.gap)}；阈值 ${P.baa_gap}bp`],
+    ['高收益债 OAS（仅展示）', H ? bp(H.oas) : '—', H ? (H.gap >= 100 ? ['走阔', 'flat'] : ['平稳', 'neutral']) : ['无数据', 'neutral'], H ? `比 252 日低点高 ${bp(H.gap)}；3 个月 ${sbp(H.chg3m)}` : ''],
+    ['剔除期限溢价的 2s10s', TP ? bp(TP.adj) : '—', TP ? (TP.adj < 0 ? ['倒挂', 'flat'] : ['未倒挂', 'neutral']) : ['无数据', 'neutral'], TP ? `模型拟合名义值 ${bp(TP.nominal_fitted)}${TP.inverted_since ? '；自 ' + TP.inverted_since + ' 倒挂' : ''}` : '']];
+  $('kpis').innerHTML = K.map(([n, v, [w, c], d]) => `<li><div class="kn">${esc(n)}</div><div class="kv">${esc(v)}<span class="ks ${c}">${esc(w)}</span></div><div class="kd">${esc(d)}</div></li>`).join('');
+
+  // ---------- 图表公共设置 ----------
+  Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+  const TK = {grid: cssv('--grid'), tick: cssv('--muted'), stress: cssv('--stress'), paper: cssv('--paper')};
+  const T = s => Date.parse(s.length === 7 ? s + '-15' : s);
+  const pts = (dates, vals) => dates.map((t, i) => ({x: T(t), y: vals[i]}));
+  const line = (label, data, color, o) => Object.assign({label, data, borderColor: color, backgroundColor: color, borderWidth: 1.6,
+    pointRadius: 0, pointHoverRadius: 3, tension: 0, spanGaps: false, parsing: false, normalized: true}, o || {});
+  const opts = () => ({responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+    interaction: {mode: 'nearest', axis: 'x', intersect: false},
+    plugins: {legend: {display: false}, decimation: {enabled: true, algorithm: 'lttb', samples: 900},
+      tooltip: {callbacks: {title: it => it.length ? new Date(it[0].parsed.x).toISOString().slice(0, 10) : '',
+                            label: c => `${c.dataset.label}：${c.parsed.y == null ? '—' : Math.round(c.parsed.y) + 'bp'}`}}},
+    scales: {x: {type: 'linear', grid: {display: false}, ticks: {color: TK.tick, font: {size: 11}, autoSkip: false, maxRotation: 0, callback: v => new Date(v).getUTCFullYear()},
+                 afterBuildTicks: ax => { const y0 = new Date(ax.min).getUTCFullYear() + 1, y1 = new Date(ax.max).getUTCFullYear(), n = y1 - y0;
+                   const st = n > 30 ? 5 : n > 12 ? 2 : 1; ax.ticks = []; for (let y = Math.ceil(y0 / st) * st; y <= y1; y += st) ax.ticks.push({value: Date.UTC(y, 0, 1)}); }},
+             y: {ticks: {color: TK.tick, font: {size: 11}}, grid: {color: TK.grid}}}});
+  const recBands = (J.recessions || []).map(([a, b]) => [T(a), T(b)]);
+  const bands = (spans, fill, ref) => ({id: 'bands', beforeDatasetsDraw(ch) {
+    const {ctx, chartArea: a, scales: {x, y}} = ch; ctx.save();
+    ctx.beginPath(); ctx.rect(a.left, a.top, a.right - a.left, a.bottom - a.top); ctx.clip();
+    ctx.fillStyle = fill;
+    spans.forEach(([s, e]) => { const x0 = x.getPixelForValue(s), x1 = x.getPixelForValue(e); if (x1 > a.left && x0 < a.right) ctx.fillRect(x0, a.top, Math.max(2, x1 - x0), a.bottom - a.top); });
+    if (ref != null) { const yy = y.getPixelForValue(ref); ctx.strokeStyle = C.ref; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(a.left, yy); ctx.lineTo(a.right, yy); ctx.stroke(); }
+    ctx.restore(); }});
+  const recFill = DARK ? 'rgba(148,163,175,.16)' : 'rgba(94,110,124,.13)';
+  const charts = [];
+  const mk = (id, datasets, plugins, timed = true) => { const ch = new Chart($(id), {type: 'line', data: {datasets}, options: opts(), plugins}); if (timed) charts.push(ch); return ch; };
+  const L = (sw, txt) => `<span><i class="sw ${sw[0]}" style="${sw[1]}"></i>${esc(txt)}</span>`;
+
+  // ① 2s10s
+  const cu = J.curve;
+  const thr = cu.mn.map(v => v != null && v < 0 ? v + P.rebound : null);
+  const evPts = k => J.events.filter(e => e.kind === k).map(e => ({x: T(e.date), y: e.s}));
+  $('lg1').innerHTML = L(['', `background:${C.b}`], '2s10s') + L(['', `background:${C.ref}`], '两年滚动最低点') + L(['dot', `border-color:${C.o}`], `最低点 +${P.rebound}bp`)
+    + L(['pt', `background:${TK.stress}`], '三条腿触发') + L(['pt', `border:2px solid ${TK.stress}`], '被信用过滤') + L(['box', `background:${recFill}`], 'NBER 衰退');
+  mk('c1', [line('2s10s', pts(cu.date, cu.s), C.b, {borderWidth: 2}), line('两年滚动最低点', pts(cu.date, cu.mn), C.ref, {borderWidth: 1}),
+    line(`最低点 +${P.rebound}bp`, pts(cu.date, thr), C.o, {borderDash: [2, 3]}),
+    {type: 'scatter', label: '三条腿触发', data: evPts('三条腿触发'), parsing: false, pointRadius: 5, pointBackgroundColor: TK.stress, pointBorderColor: TK.paper, pointBorderWidth: 2},
+    {type: 'scatter', label: '被信用过滤', data: evPts('被信用过滤'), parsing: false, pointRadius: 5, pointBackgroundColor: 'transparent', pointBorderColor: TK.stress, pointBorderWidth: 2}],
+    [bands(recBands, recFill, 0)]);
+
+  // ② 2 年期 63 日变化
+  mk('c2', [line('2 年期 63 日变化', pts(cu.date, cu.d2), C.b)], [bands(recBands, recFill, -P.y2_drop)]);
+
+  // ③ Baa
+  const bm = J.baa_m;
+  const onSpans = bm.month.map((m, i) => bm.on[i] ? [T(m) - 15 * 864e5, T(m) + 15 * 864e5] : null).filter(Boolean);
+  const onFill = DARK ? 'rgba(232,104,92,.20)' : 'rgba(194,54,43,.12)';
+  $('lg3').innerHTML = L(['', `background:${C.b}`], 'Baa − 10 年期（月均）') + L(['dot', `border-color:${C.o}`], `13 个月低点 +${P.baa_gap}bp`)
+    + L(['', `background:${C.light}`], 'BAA10Y 日度（参考）') + L(['box', `background:${onFill}`], '信用腿满足的月份');
+  const ds3 = [line('Baa − 10 年期', pts(bm.month, bm.spread), C.b, {borderWidth: 2}), line(`13 个月低点 +${P.baa_gap}bp`, pts(bm.month, bm.thr), C.o, {borderDash: [2, 3]})];
+  if (J.baa10y) ds3.unshift(line('BAA10Y 日度', pts(J.baa10y.date, J.baa10y.v), C.light, {borderWidth: 1}));
+  mk('c3', ds3, [bands(recBands, recFill, null), bands(onSpans, onFill, null)]);
+
+  // 高收益债：固定显示全部，不跟随时间范围
+  if (J.hy) mk('c4', [line('高收益债 OAS', pts(J.hy.date, J.hy.v), C.b, {borderWidth: 2})], [], false);
+
+  // 剔除期限溢价
+  $('lg5').innerHTML = L(['', `background:${C.b}`], '名义（模型拟合）') + L(['dash', `border-color:${C.o}`], '剔除期限溢价');
+  if (J.tp) mk('c5', [line('名义（拟合）', pts(J.tp.date, J.tp.nom), C.b), line('剔除期限溢价', pts(J.tp.date, J.tp.adj), C.o, {borderDash: [8, 4]})], [bands(recBands, recFill, 0)]);
+
+  // ---------- 时间范围 ----------
+  const WIN = [['3', '近 3 年', 3], ['10', '近 10 年', 10], ['all', '1976 年起', 0]];
+  const end = T(cu.date[cu.date.length - 1]);
+  let win = '10';
+  const redraw = () => { const y = WIN.find(w => w[0] === win)[2], min = y ? end - y * 365.25 * 864e5 : null;
+    charts.forEach(ch => { ch.options.scales.x.min = min; ch.options.scales.x.max = end; ch.update('none'); });
+    $('windows').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === win))); };
+  $('windows').innerHTML = WIN.map(([k, n]) => `<button type="button" data-w="${k}" aria-pressed="${k === win}">${n}</button>`).join('');
+  $('windows').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; win = b.dataset.w; redraw(); });
+  redraw();
+
+  // ---------- 事件表与规则 ----------
+  $('ev').innerHTML = '<thead><tr><th>日期</th><th>类型</th><th>2s10s</th><th>回升</th><th>2 年期 63 日</th><th>Baa 比低点</th><th>之后</th></tr></thead><tbody>' +
+    J.events.slice().reverse().map(e => `<tr><td>${esc(e.date)}</td><td>${esc(e.kind)}</td><td>${esc(bp(e.s))}</td><td>${esc(sbp(e.rebound))}</td><td>${esc(sbp(e.d2))}</td><td>${esc(sbp(e.baa_gap))}</td><td>${esc(e.after)}</td></tr>`).join('') + '</tbody>';
+  $('rules').textContent = `规则：① 过去 ${P.win_min} 个交易日（含当日）内 2s10s 曾小于 0，且当前值比这段最低点高 ${P.rebound}bp 以上；② 2 年期收益率比 ${P.win_y2} 个交易日前下跌 ${P.y2_drop}bp 以上；③ 上月「Baa − 10 年期月均」利差比含该月在内的前 ${P.baa_win} 个月最低点高 ${P.baa_gap}bp 以上。三条同时满足为触发，距上一个满足日超过 ${P.dedup_days} 天才记为新事件。`;
+}
+
+fetch('data/recession_monitor.json', {cache: 'no-store'})
+  .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then(init)
+  .catch(e => fail(`没有读到 data/recession_monitor.json（${e.message}）。先运行 scripts/recession_monitor.py。`));
+}
+</script>
+</body>
+</html>

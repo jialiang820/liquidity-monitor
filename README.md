@@ -29,3 +29,17 @@ python scripts/update_liquidity.py --offline 目录   # 用本地 liq_fred.csv�
 ```
 
 `.github/workflows/update-liquidity.yml` 每个交易日运行两次,也可以在 Actions 页面手动运行。GitHub 的定时触发常常推迟几个小时,建议另用外部定时服务调用 `workflow_dispatch` 接口。
+
+## 衰退触发监控
+
+`scripts/recession_monitor.py` 写入 `docs/data/recession_monitor.json` 和每日状态日志 `docs/data/recession_monitor_log.csv`，页面是 `docs/recession.html`。三条腿同时满足才算触发：
+
+1. 曲线：过去 505 个交易日内 2s10s 曾倒挂，且当前比这段最低点回升 ≥75bp
+2. 2 年期：比 63 个交易日前下跌 ≥25bp
+3. 信用：上月「Baa − 10 年期月均」利差比含该月在内的前 13 个月最低点高 ≥40bp
+
+高收益债 OAS、日度 BAA10Y、Kim-Wright 剔除期限溢价的 2s10s 只展示，不进信号。必需序列过期时脚本仍写出文件，但以非零状态退出，工作流最后一步会让任务失败、GitHub 发邮件。
+
+```bash
+python scripts/recession_monitor.py
+```
